@@ -1,0 +1,12 @@
+# Wokwi simulator settings (used by the Wokwi VS Code extension and Wokwi CI).
+#
+# Build the firmware first, from the repository root:
+#   arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=min_spiffs \
+#     --output-dir build firmware-source/led_controller_ota
+#
+# Paths are relative to this file.
+
+[wokwi]
+version = 1
+firmware = "../../build/led_controller_ota.ino.merged.bin"
+elf = "../../build/led_controller_ota.ino.elf"

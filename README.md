@@ -3,6 +3,15 @@
 Over-the-air (OTA) firmware updates for an ESP32 LED pattern controller
 (5 LEDs, 1 button, 128x64 SSD1306 OLED).
 
+## Hardware
+
+ESP32 + 5 LEDs (220 Ω each) + 1 push button + 0.96" SSD1306 I2C OLED.
+
+- **[docs/HARDWARE.md](docs/HARDWARE.md)**: parts list, pin map, wiring steps, checks, first flash, known gotchas
+- **[hardware/wokwi/](hardware/wokwi/)**: the circuit as a Wokwi project (view and simulate)
+
+Pin numbers are defined in `firmware-source/led_controller_ota/config.h`. Keep the docs in sync when they change.
+
 ## Layout
 
 - `led-controller/manifest.json` - the file devices check for updates
