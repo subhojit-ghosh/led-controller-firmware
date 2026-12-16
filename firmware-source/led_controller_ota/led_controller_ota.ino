@@ -1,7 +1,8 @@
 // LED pattern controller + OLED UI + WiFi setup + Over-The-Air (OTA) updates
 //
 // v3: smooth PWM lighting (Wave, Breathe, Candle), brightness levels,
-//     brightness preview on screen, screensaver, remembers mode + brightness.
+//     brightness preview on screen, remembers mode + brightness.
+// v4: ambient screensaver (dim, minimal, slowly shifting) instead of switching off.
 //
 // Hardware:
 //   LEDs:   GPIO 4, 16, 17, 18, 19 (each with 220 ohm resistor to GND)
@@ -12,7 +13,7 @@
 //   Tap          -> next pattern
 //   Double tap   -> brightness 100% -> 50% -> 20%
 //   Hold 5 s     -> check for firmware update (bar fills while holding)
-//   Any press while the screen is off just wakes it up
+//   Any press while the ambient screensaver is showing just wakes the full screen
 //
 // Libraries (Library Manager):
 //   Adafruit SSD1306 + Adafruit GFX, WiFiManager (tzapu), ArduinoJson (Benoit Blanchon)
@@ -32,8 +33,8 @@
 
 // ================== FIRMWARE VERSION ==================
 // Bump FW_BUILD by 1 (and FW_NAME) for every release you publish.
-const int   FW_BUILD = 3;
-const char* FW_NAME  = "v3";
+const int   FW_BUILD = 4;
+const char* FW_NAME  = "v4";
 
 const char* MANIFEST_URL =
   "https://raw.githubusercontent.com/subhojit-ghosh/led-controller-firmware/main/led-controller/manifest.json";
@@ -70,9 +71,11 @@ int brightIndex = 0;
 
 // ---------- Screen ----------
 const unsigned long SCREEN_DIM_MS = 8000;    // dim after 8 s without presses
-const unsigned long SCREEN_OFF_MS = 15000;   // off after 15 s
+const unsigned long AMBIENT_MS    = 15000;   // ambient screensaver after 15 s
 const unsigned long SCREEN_FRAME_MS = 100;   // redraw main screen at most 10x per second
-bool screenAwake = true;
+const unsigned long AMBIENT_FRAME_MS = 200;  // ambient screen redraws 5x per second
+const unsigned long AMBIENT_SHIFT_MS = 20000; // move ambient content every 20 s (burn-in protection)
+bool ambient = false;
 bool screenDimmed = false;
 unsigned long lastActivity = 0;
 unsigned long lastScreenDraw = 0;
@@ -132,9 +135,8 @@ void clearLevels() {
 // =====================================================
 void screenOn() {
   if (!oledOk) return;
-  if (!screenAwake) display.ssd1306_command(SSD1306_DISPLAYON);
   if (screenDimmed) display.dim(false);
-  screenAwake = true;
+  ambient = false;
   screenDimmed = false;
 }
 
@@ -144,11 +146,13 @@ void noteActivity() {
 }
 
 void updateScreenPower() {
-  if (!oledOk || !screenAwake) return;
+  if (!oledOk || ambient) return;
   unsigned long idle = millis() - lastActivity;
-  if (idle >= SCREEN_OFF_MS) {
-    display.ssd1306_command(SSD1306_DISPLAYOFF);   // protects the OLED from burn-in
-    screenAwake = false;
+  if (idle >= AMBIENT_MS) {
+    if (!screenDimmed) display.dim(true);
+    screenDimmed = true;
+    ambient = true;                    // switch to the minimal ambient screen
+    drawMain(true);
   } else if (idle >= SCREEN_DIM_MS && !screenDimmed) {
     display.dim(true);
     screenDimmed = true;
@@ -219,8 +223,36 @@ void drawBar(int y, int h, int percent) {
 // =====================================================
 // Main screen
 // =====================================================
+// Ambient screensaver: dim, minimal, and the content moves a few pixels
+// every 20 s so no pixel stays lit in the same place for long (OLED burn-in).
+void drawAmbient(bool force) {
+  unsigned long now = millis();
+  if (!force && now - lastScreenDraw < AMBIENT_FRAME_MS) return;
+  lastScreenDraw = now;
+
+  int phase = (now / AMBIENT_SHIFT_MS) % 4;
+  int ox = (phase % 2) * 8;
+  int oy = (phase / 2) * 8;
+
+  display.clearDisplay();
+  display.setTextColor(SSD1306_WHITE);
+  display.setTextSize(1);
+  display.setCursor(24 + ox, 14 + oy);
+  display.print(MODE_NAMES[mode]);
+
+  for (int i = 0; i < COUNT; i++) {
+    int cx = 28 + ox + i * 16;
+    int cy = 36 + oy;
+    display.drawCircle(cx, cy, 4, SSD1306_WHITE);
+    int r = levels[i] * 3 / 255;
+    if (r > 0) display.fillCircle(cx, cy, r, SSD1306_WHITE);
+  }
+  display.display();
+}
+
 void drawMain(bool force = false) {
-  if (!oledOk || holdScreenActive || !screenAwake) return;
+  if (!oledOk || holdScreenActive) return;
+  if (ambient) { drawAmbient(force); return; }
   unsigned long now = millis();
   if (!force && now - lastScreenDraw < SCREEN_FRAME_MS) return;
   lastScreenDraw = now;
@@ -460,7 +492,7 @@ void checkButton() {
       pressStart = now;
       longFired = false;
       lastHoldPercent = -1;
-      if (!screenAwake) {                       // screen was off: this press only wakes it
+      if (ambient) {                            // screensaver was showing: this press only wakes it
         swallowRelease = true;
         tapPending = false;
       }
@@ -566,7 +598,7 @@ void setup() {
   if (brightIndex < 0 || brightIndex >= NUM_BRIGHT) brightIndex = 0;
 
   if (previousBuild > 0 && previousBuild < FW_BUILD) {
-    screenMessage("LED CONTROLLER", "Updated!", line, "Smooth lights + dim");
+    screenMessage("LED CONTROLLER", "Updated!", line, "Ambient screensaver");
     delay(2500);
   } else {
     screenMessage("LED CONTROLLER", "Hello!", line, "Starting...");
