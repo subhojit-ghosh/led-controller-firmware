@@ -28,8 +28,8 @@
 
 // ================== FIRMWARE VERSION ==================
 // Bump FW_BUILD by 1 (and FW_NAME) for every release you publish.
-const int   FW_BUILD = 1;
-const char* FW_NAME  = "v1";
+const int   FW_BUILD = 2;
+const char* FW_NAME  = "v2";
 
 const char* MANIFEST_URL =
   "https://raw.githubusercontent.com/subhojit-ghosh/led-controller-firmware/main/led-controller/manifest.json";
@@ -47,9 +47,9 @@ Adafruit_SSD1306 display(128, 64, &Wire, -1);
 bool oledOk = false;
 
 // ---------- Patterns ----------
-const char* MODE_NAMES[] = {"Knight", "Binary", "Blink", "Fill", "Sparkle", "Off"};
-const int NUM_MODES = 6;
-const unsigned long MODE_SPEED[] = {100, 300, 400, 200, 120, 1000};  // ms per step
+const char* MODE_NAMES[] = {"Knight", "Binary", "Blink", "Fill", "Sparkle", "Bounce", "Off"};
+const int NUM_MODES = 7;
+const unsigned long MODE_SPEED[] = {100, 300, 400, 200, 120, 150, 1000};  // ms per step
 
 int mode = 0;
 unsigned long step = 0;
@@ -198,7 +198,12 @@ void render() {
     case 2: showBits(step % 2 ? 0b11111 : 0); break;            // Blink all
     case 3: showBits((1 << (step % (COUNT + 1))) - 1); break;   // Fill bar
     case 4: showBits(random(32)); break;                        // Sparkle
-    case 5: showBits(0); break;                                 // Off
+    case 5: {                                   // Bounce (new in v2): ends meet in the middle
+      const int frames[] = {0b10001, 0b01010, 0b00100, 0b01010};
+      showBits(frames[step % 4]);
+      break;
+    }
+    case 6: showBits(0); break;                                 // Off
   }
   drawMain();
 }
