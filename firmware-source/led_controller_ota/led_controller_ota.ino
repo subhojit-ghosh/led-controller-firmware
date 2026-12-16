@@ -27,6 +27,8 @@
 //  Phone / laptop on the same WiFi: open http://led.local (or the IP shown on
 //  the screen) to pick patterns and brightness.
 //
+//  "Auto" (in the pattern list, before Off) plays every pattern in turn.
+//
 //  Libraries: Adafruit SSD1306 + Adafruit GFX, WiFiManager (tzapu), ArduinoJson
 //  Partition scheme: Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)
 // =============================================================================
