@@ -20,6 +20,11 @@ bool finish(bool connected) {
     return false;
   }
   WiFi.mode(WIFI_STA);   // turn the setup hotspot off
+
+  // Keep the radio fully awake. In power-save mode it naps between router
+  // beacons and misses incoming requests and led.local lookups, so the web
+  // page stops responding after a while. Costs ~80 mA more (fine on USB).
+  WiFi.setSleep(false);
   Ui::showMessage("WIFI", "Connected", WiFi.SSID().c_str(),
                   WiFi.localIP().toString().c_str());
   delay(2000);
@@ -61,6 +66,7 @@ void maintain(unsigned long now) {
   Serial.println("[WIFI] Offline, retrying saved network");
   if (WiFi.getMode() != WIFI_STA) WiFi.mode(WIFI_STA);
   WiFi.begin();   // uses the saved network; non-blocking
+  WiFi.setSleep(false);
 }
 
 }  // namespace WifiSetup

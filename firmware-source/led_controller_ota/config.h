@@ -12,8 +12,8 @@
 //  Bump FW_BUILD by 1 (and update FW_NAME) for every release.
 //  The GitHub Actions workflow reads these two lines - keep this format.
 // -----------------------------------------------------------------------------
-constexpr int         FW_BUILD = 8;
-constexpr const char* FW_NAME  = "v8";
+constexpr int         FW_BUILD = 9;
+constexpr const char* FW_NAME  = "v9";
 
 // -----------------------------------------------------------------------------
 //  Update server

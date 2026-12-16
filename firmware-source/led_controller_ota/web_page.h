@@ -128,15 +128,22 @@ const char WEB_PAGE[] = R"rawliteral(<!DOCTYPE html>
     $('status').textContent = `Live · WiFi ${state.rssi} dBm`;
   }
 
+  // fetch() has no timeout of its own: one lost request could hang for
+  // minutes and freeze the page. Give up after 3 s and try again.
+  async function request(path, options = {}) {
+    const res = await fetch(path, { cache: 'no-store', signal: AbortSignal.timeout(3000), ...options });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
   async function poll() {
-    if (busy) return;
+    if (busy || document.hidden) return;   // pause while the tab is hidden
     busy = true;
     try {
-      const res = await fetch('/api/state', { cache: 'no-store' });
-      render(await res.json());
+      render(await request('/api/state'));
       failures = 0;
     } catch (e) {
-      if (++failures > 2) $('status').textContent = 'Device not reachable. Same WiFi?';
+      if (++failures > 2) $('status').textContent = 'Reconnecting... (same WiFi?)';
     } finally {
       busy = false;
     }
@@ -144,15 +151,15 @@ const char WEB_PAGE[] = R"rawliteral(<!DOCTYPE html>
 
   async function send(path, index) {
     try {
-      const res = await fetch(path, { method: 'POST', body: new URLSearchParams({ index }) });
-      render(await res.json());
+      render(await request(path, { method: 'POST', body: new URLSearchParams({ index }) }));
     } catch (e) {
-      $('status').textContent = 'Command failed';
+      $('status').textContent = 'Command failed, retrying connection...';
     }
   }
 
   poll();
-  setInterval(poll, 400);
+  setInterval(poll, 500);
+  document.addEventListener('visibilitychange', poll);   // refresh on return
 </script>
 </body>
 </html>

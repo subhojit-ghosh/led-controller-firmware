@@ -12,6 +12,7 @@ WebServer     server(WEB_PORT);
 Web::Handlers handlers;
 bool          configured = false;   // begin() was called
 bool          started    = false;   // server is listening
+bool          wasOnline  = false;   // WiFi state at the last loop()
 
 // Reads the "index" form field. Rejects missing or non-numeric values.
 bool readIndex(int& index) {
@@ -64,8 +65,13 @@ void start() {
   server.on("/api/brightness", HTTP_POST, handleBrightness);
   server.onNotFound(handleNotFound);
   server.begin();
+  started = true;
+}
 
-  // mDNS lets phones and laptops find the device as "led.local"
+// mDNS lets phones and laptops find the device as "led.local".
+// Restarted after every WiFi reconnect, since the old announcement is lost.
+void startMdns() {
+  MDNS.end();
   if (MDNS.begin(MDNS_HOSTNAME)) {
     MDNS.addService("http", "tcp", WEB_PORT);
     Serial.printf("[WEB] http://%s.local\n", MDNS_HOSTNAME);
@@ -73,7 +79,6 @@ void start() {
     Serial.println("[WEB] mDNS failed; use the IP address instead");
   }
   Serial.printf("[WEB] http://%s\n", WiFi.localIP().toString().c_str());
-  started = true;
 }
 
 }  // namespace
@@ -87,11 +92,18 @@ void begin(const Handlers& newHandlers) {
 
 void loop() {
   if (!configured) return;
-  if (!started) {
-    if (WiFi.status() == WL_CONNECTED) start();   // WiFi may come up later
-    return;
+
+  // WiFi may come up late, or drop and come back: (re)announce led.local
+  bool online = WiFi.status() == WL_CONNECTED;
+  if (online && !wasOnline) {
+    if (!started) start();
+    startMdns();
+  } else if (!online && wasOnline) {
+    Serial.println("[WEB] WiFi lost; page unavailable until it reconnects");
   }
-  server.handleClient();
+  wasOnline = online;
+
+  if (started && online) server.handleClient();
 }
 
 }  // namespace Web
