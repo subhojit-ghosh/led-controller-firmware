@@ -12,8 +12,8 @@
 //  Bump FW_BUILD by 1 (and update FW_NAME) for every release.
 //  The GitHub Actions workflow reads these two lines - keep this format.
 // -----------------------------------------------------------------------------
-constexpr int         FW_BUILD = 7;
-constexpr const char* FW_NAME  = "v7";
+constexpr int         FW_BUILD = 8;
+constexpr const char* FW_NAME  = "v8";
 
 // -----------------------------------------------------------------------------
 //  Update server
@@ -34,6 +34,12 @@ constexpr int         WIFI_CONNECT_TIMEOUT_S = 20;   // try saved WiFi this long
 constexpr int         WIFI_PORTAL_TIMEOUT_S  = 180;  // setup hotspot stays open this long
 constexpr unsigned long WIFI_RETRY_INTERVAL_MS = 60000;  // offline: retry WiFi this often
 constexpr unsigned long HTTP_TIMEOUT_MS        = 5000;   // update check network timeout
+
+// -----------------------------------------------------------------------------
+//  Local web control
+// -----------------------------------------------------------------------------
+constexpr const char* MDNS_HOSTNAME = "led";   // page at http://led.local
+constexpr int         WEB_PORT      = 80;
 
 // -----------------------------------------------------------------------------
 //  Pins

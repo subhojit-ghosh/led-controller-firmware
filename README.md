@@ -29,6 +29,7 @@ Pin numbers are defined in `firmware-source/led_controller_ota/config.h`. Keep t
 | `ota.cpp` | Checking for and installing updates |
 | `wifi_setup.cpp` | WiFi connection and the phone setup hotspot |
 | `settings.cpp` | Values saved in flash: pattern, brightness, last build |
+| `web.cpp` / `web_page.h` | Local web control page and JSON API at `http://led.local` |
 | `led_controller_ota.ino` | Entry point: just calls `App::setup()` and `App::loop()` |
 
 ## Button
@@ -38,6 +39,20 @@ Pin numbers are defined in `firmware-source/led_controller_ota/config.h`. Keep t
 - Hold 5 s: check for updates. A found update asks first: hold 2 s to install, tap for later (no answer in 60 s = later).
 - Any press while the screensaver shows only wakes the screen.
 - Hold the button while powering on: set up WiFi again (opens the LED-Setup hotspot).
+
+## Web control
+
+On the same WiFi, open **http://led.local** (or the IP address shown on the screen)
+to choose patterns and brightness. The page updates live when the physical button is used.
+
+| Endpoint | Method | Body | Does |
+|---|---|---|---|
+| `/` | GET | | Control page |
+| `/api/state` | GET | | Current state as JSON |
+| `/api/pattern` | POST | `index=N` | Select pattern N |
+| `/api/brightness` | POST | `index=N` | Select brightness level N |
+
+There is no password: anyone on the same WiFi can use it.
 
 ## Releasing a new version (automatic)
 

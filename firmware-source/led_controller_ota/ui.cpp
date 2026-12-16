@@ -114,13 +114,19 @@ void drawMainScreen(const MainView& view) {
 
   drawLedPreview(35);
 
-  // Footer hint, alternating every 3 s
+  // Footer: three hints in rotation, 3 s each
   display.setTextSize(1);
   display.setCursor(0, 56);
-  bool firstHint = (millis() / 3000) % 2 == 0;
-  if (firstHint)                 display.print("tap:mode 2tap:bright");
-  else if (view.updateAvailable) display.print("NEW ver: hold 5s");
-  else                           display.print("hold 5s: update");
+  int  hint      = (millis() / 3000) % 3;
+  bool connected = WiFi.status() == WL_CONNECTED;
+  if (hint == 1) {
+    display.print(view.updateAvailable ? "NEW ver: hold 5s" : "hold 5s: update");
+  } else if (hint == 2 && connected) {
+    display.print("web:");
+    display.print(WiFi.localIP());     // the page is also at http://led.local
+  } else {
+    display.print("tap:mode 2tap:bright");
+  }
   endScreen();
 }
 

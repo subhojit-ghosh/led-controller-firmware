@@ -6,7 +6,11 @@
 #include "patterns.h"
 #include "settings.h"
 #include "ui.h"
+#include "web.h"
 #include "wifi_setup.h"
+
+#include <ArduinoJson.h>
+#include <WiFi.h>
 
 // =============================================================================
 //  State
@@ -143,6 +147,58 @@ void installUpdate() {
 }
 
 // -----------------------------------------------------------------------------
+//  Web control (handlers for web.cpp)
+// -----------------------------------------------------------------------------
+String stateJson() {
+  JsonDocument doc;
+  doc["version"]    = FW_NAME;
+  doc["build"]      = FW_BUILD;
+  doc["pattern"]    = Patterns::current();
+  doc["number"]     = Patterns::currentShowsNumber() ? Patterns::currentNumber() : -1;
+  doc["brightness"] = Leds::brightnessIndex();
+  doc["rssi"]       = WiFi.RSSI();
+
+  JsonArray names = doc["patterns"].to<JsonArray>();
+  for (int i = 0; i < Patterns::count(); i++) names.add(Patterns::name(i));
+
+  JsonArray levels = doc["brightnessLevels"].to<JsonArray>();
+  for (int i = 0; i < BRIGHTNESS_COUNT; i++) levels.add(BRIGHTNESS_LEVELS[i]);
+
+  JsonArray leds = doc["leds"].to<JsonArray>();
+  for (int i = 0; i < LED_COUNT; i++) leds.add(Leds::level(i));
+
+  doc["updateAvailable"] = Ota::hasPendingUpdate();
+  if (Ota::hasPendingUpdate()) doc["updateVersion"] = Ota::pending().name;
+
+  String json;
+  serializeJson(doc, json);
+  return json;
+}
+
+// A change made on the web page: apply it, save it, wake and refresh the screen
+void showWebChange() {
+  Ui::noteActivity();
+  if (state == State::Normal && !holdScreenShown) redrawMain();
+}
+
+void selectPatternFromWeb(int index) {
+  if (index < 0 || index >= Patterns::count()) return;
+  Patterns::select(index);
+  Settings::savePattern(index);
+  showWebChange();
+  Serial.printf("[WEB] Pattern: %s\n", Patterns::currentName());
+}
+
+void setBrightnessFromWeb(int index) {
+  if (index < 0 || index >= BRIGHTNESS_COUNT) return;
+  Leds::setBrightnessIndex(index);
+  Leds::show();
+  Settings::saveBrightness(index);
+  showWebChange();
+  Serial.printf("[WEB] Brightness: %d%%\n", BRIGHTNESS_LEVELS[index]);
+}
+
+// -----------------------------------------------------------------------------
 //  Button handling, per state
 // -----------------------------------------------------------------------------
 void handleButtonNormal(ButtonEvent event) {
@@ -262,6 +318,12 @@ void setup() {
 
   WifiSetup::connect(wifiSetupRequested);
 
+  Web::Handlers web;
+  web.stateJson     = stateJson;
+  web.selectPattern = selectPatternFromWeb;
+  web.setBrightness = setBrightnessFromWeb;
+  Web::begin(web);   // starts serving as soon as WiFi is connected
+
   checkForUpdate(false);   // quiet; opens the prompt if a new version exists
 }
 
@@ -271,30 +333,33 @@ void loop() {
   if (state == State::Normal) handleButtonNormal(event);
   else                        handleButtonPrompt(event);
 
+  // 2. Web requests from the phone page
+  Web::loop();
+
   // Read the clock after the handlers: they can block (update check) and set
   // timestamps, and "now" must never be older than those timestamps.
   unsigned long now = millis();
 
-  // 2. Patterns (keep running in every state)
+  // 3. Patterns (keep running in every state)
   bool frameDrawn = Patterns::update(now);
   if (frameDrawn && state == State::Normal && !holdScreenShown) {
     Ui::showMain(mainView(), false);
   }
 
-  // 3. Prompt timeout: no answer = later
+  // 4. Prompt timeout: no answer = later
   if (state == State::UpdatePrompt && now - promptOpenedAt >= PROMPT_TIMEOUT_MS) {
     Serial.println("[UPDATE] Prompt timed out (later)");
     closeUpdatePrompt();
   }
 
-  // 4. Screen power (stay awake during the prompt or while the button is held)
+  // 5. Screen power (stay awake during the prompt or while the button is held)
   bool keepAwake = (state == State::UpdatePrompt) || Button::isHeld();
   if (Ui::updatePower(keepAwake)) redrawMain();   // just switched to ambient
 
-  // 5. Offline? Quietly try to reconnect now and then
+  // 6. Offline? Quietly try to reconnect now and then
   WifiSetup::maintain(now);
 
-  // 6. Periodic background update check
+  // 7. Periodic background update check
   if (state == State::Normal && !Button::isHeld() &&
       now - lastUpdateCheck >= UPDATE_CHECK_INTERVAL_MS) {
     checkForUpdate(false);

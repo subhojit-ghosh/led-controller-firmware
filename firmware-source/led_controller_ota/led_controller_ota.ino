@@ -14,6 +14,7 @@
 //    ota.cpp           update check + install
 //    wifi_setup.cpp    WiFi connection and phone setup hotspot
 //    settings.cpp      values saved in flash (pattern, brightness, last build)
+//    web.cpp           local web control at http://led.local (page: web_page.h)
 //
 //  Button:
 //    Tap          next pattern
@@ -22,6 +23,9 @@
 //                   hold 2 s = install, tap = later (no answer in 60 s = later)
 //    Any press while the screensaver shows only wakes the screen
 //    Hold the button while powering on: set up WiFi again (LED-Setup hotspot)
+//
+//  Phone / laptop on the same WiFi: open http://led.local (or the IP shown on
+//  the screen) to pick patterns and brightness.
 //
 //  Libraries: Adafruit SSD1306 + Adafruit GFX, WiFiManager (tzapu), ArduinoJson
 //  Partition scheme: Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)
