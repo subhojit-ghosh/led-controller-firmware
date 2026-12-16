@@ -20,6 +20,7 @@ struct MainView {
   int         number;            // shown next to the name; -1 = none
   int         brightnessIndex;
   bool        updateAvailable;
+  bool        autoMode;          // Auto selected: patternName is what it plays
 };
 
 namespace Ui {

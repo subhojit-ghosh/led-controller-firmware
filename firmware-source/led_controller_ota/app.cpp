@@ -48,6 +48,7 @@ MainView mainView() {
   view.number          = Patterns::currentShowsNumber() ? Patterns::currentNumber() : -1;
   view.brightnessIndex = Leds::brightnessIndex();
   view.updateAvailable = Ota::hasPendingUpdate();
+  view.autoMode        = Patterns::isAuto();
   return view;
 }
 
@@ -154,6 +155,8 @@ String stateJson() {
   doc["version"]    = FW_NAME;
   doc["build"]      = FW_BUILD;
   doc["pattern"]    = Patterns::current();
+  doc["playing"]    = Patterns::currentName();
+  doc["auto"]       = Patterns::isAuto();
   doc["number"]     = Patterns::currentShowsNumber() ? Patterns::currentNumber() : -1;
   doc["brightness"] = Leds::brightnessIndex();
   doc["rssi"]       = WiFi.RSSI();

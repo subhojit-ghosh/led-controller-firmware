@@ -78,22 +78,24 @@ void allOff(uint32_t) {
 struct Pattern {
   const char*   name;
   unsigned long frameMs;            // time between frames
-  void (*draw)(uint32_t step);
+  void (*draw)(uint32_t step);      // nullptr = the Auto entry
   bool          showsNumber;        // show currentNumber() on screen
+  bool          inAuto;             // played by Auto mode
 };
 
 const Pattern PATTERNS[] = {
-  // name        ms    frame function   number
-  {"Knight",    100,   knightRider,     false},
-  {"Wave",       40,   wave,            false},
-  {"Breathe",    20,   breathe,         false},
-  {"Candle",     60,   candle,          false},
-  {"Bounce",    150,   bounce,          false},
-  {"Binary",    300,   binaryCounter,   true },
-  {"Blink",     400,   blinkAll,        false},
-  {"Fill",      200,   fillBar,         false},
-  {"Sparkle",   120,   sparkle,         false},
-  {"Off",      1000,   allOff,          false},
+  // name        ms    frame function   number  in Auto
+  {"Knight",    100,   knightRider,     false,  true },
+  {"Wave",       40,   wave,            false,  true },
+  {"Breathe",    20,   breathe,         false,  true },
+  {"Candle",     60,   candle,          false,  true },
+  {"Bounce",    150,   bounce,          false,  true },
+  {"Binary",    300,   binaryCounter,   true,   true },
+  {"Blink",     400,   blinkAll,        false,  true },
+  {"Fill",      200,   fillBar,         false,  true },
+  {"Sparkle",   120,   sparkle,         false,  true },
+  {"Auto",        0,   nullptr,         false,  false},   // plays all of the above
+  {"Off",      1000,   allOff,          false,  false},
 };
 
 constexpr int PATTERN_COUNT = sizeof(PATTERNS) / sizeof(PATTERNS[0]);
@@ -101,9 +103,34 @@ constexpr int PATTERN_COUNT = sizeof(PATTERNS) / sizeof(PATTERNS[0]);
 // -----------------------------------------------------------------------------
 //  State
 // -----------------------------------------------------------------------------
-int           currentIndex = 0;
+int           currentIndex = 0;   // selected entry (may be Auto)
+int           playingIndex = 0;   // pattern actually drawing (never Auto)
 uint32_t      step         = 0;
 unsigned long lastFrameAt  = 0;
+unsigned long autoSwitchAt = 0;   // when Auto last changed pattern
+
+bool isAutoEntry(int index) {
+  return PATTERNS[index].draw == nullptr;
+}
+
+// Start drawing a real pattern from its first frame
+void play(int index) {
+  playingIndex = index;
+  step         = 0;
+  lastFrameAt  = millis();
+  Leds::clear();
+  PATTERNS[playingIndex].draw(step);
+  Leds::show();
+}
+
+// Next pattern Auto should play after `index` (wraps around)
+int nextAutoPattern(int index) {
+  for (int i = 1; i <= PATTERN_COUNT; i++) {
+    int candidate = (index + i) % PATTERN_COUNT;
+    if (PATTERNS[candidate].inAuto) return candidate;
+  }
+  return 0;   // nothing marked inAuto: fall back to the first pattern
+}
 
 }  // namespace
 
@@ -122,16 +149,21 @@ const char* name(int index) {
 }
 
 const char* currentName() {
-  return name(currentIndex);
+  return name(playingIndex);
+}
+
+bool isAuto() {
+  return isAutoEntry(currentIndex);
 }
 
 void select(int index) {
   currentIndex = (index >= 0 && index < PATTERN_COUNT) ? index : 0;
-  step         = 0;
-  lastFrameAt  = millis();
-  Leds::clear();
-  PATTERNS[currentIndex].draw(step);
-  Leds::show();
+  if (isAuto()) {
+    autoSwitchAt = millis();
+    play(nextAutoPattern(PATTERN_COUNT - 1));   // start from the first one
+  } else {
+    play(currentIndex);
+  }
 }
 
 void next() {
@@ -139,16 +171,21 @@ void next() {
 }
 
 bool update(unsigned long now) {
-  if (now - lastFrameAt < PATTERNS[currentIndex].frameMs) return false;
+  if (isAuto() && now - autoSwitchAt >= AUTO_SWITCH_MS) {
+    autoSwitchAt = now;
+    play(nextAutoPattern(playingIndex));
+    return true;
+  }
+  if (now - lastFrameAt < PATTERNS[playingIndex].frameMs) return false;
   lastFrameAt = now;
   step++;
-  PATTERNS[currentIndex].draw(step);
+  PATTERNS[playingIndex].draw(step);
   Leds::show();
   return true;
 }
 
 bool currentShowsNumber() {
-  return PATTERNS[currentIndex].showsNumber;
+  return PATTERNS[playingIndex].showsNumber;
 }
 
 int currentNumber() {

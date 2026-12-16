@@ -97,7 +97,8 @@ void drawLedPreview(int y) {     // boxes fill from the bottom by LED brightness
 
 void drawMainScreen(const MainView& view) {
   char title[16];
-  snprintf(title, sizeof(title), "MODE %d/%d", view.patternIndex + 1, view.patternCount);
+  if (view.autoMode) snprintf(title, sizeof(title), "AUTO");
+  else snprintf(title, sizeof(title), "MODE %d/%d", view.patternIndex + 1, view.patternCount);
   beginScreen(title);
   drawBrightnessIcon(64, 0, view.brightnessIndex);
   if (view.updateAvailable) drawUpdateArrow(85, 0);

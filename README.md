@@ -22,7 +22,7 @@ Pin numbers are defined in `firmware-source/led_controller_ota/config.h`. Keep t
 |---|---|
 | `config.h` | Every setting: version, pins, timings, screen levels, update URL |
 | `app.cpp` | What happens when: button actions per state, update flow |
-| `patterns.cpp` | The light patterns (add new ones in the `PATTERNS` table) |
+| `patterns.cpp` | The light patterns and Auto mode (add new ones in the `PATTERNS` table) |
 | `leds.cpp` | PWM output, brightness levels, gamma correction |
 | `button.cpp` | Debounced button turned into tap / double tap / long press events |
 | `ui.cpp` | Everything drawn on the OLED, plus dimming and the screensaver |
@@ -44,6 +44,8 @@ Pin numbers are defined in `firmware-source/led_controller_ota/config.h`. Keep t
 
 On the same WiFi, open **http://led.local** (or the IP address shown on the screen)
 to choose patterns and brightness. The page updates live when the physical button is used.
+
+**Auto** (in the pattern list) plays every pattern in turn, 10 s each (`AUTO_SWITCH_MS` in `config.h`).
 
 | Endpoint | Method | Body | Does |
 |---|---|---|---|

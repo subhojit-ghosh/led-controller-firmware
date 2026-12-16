@@ -102,7 +102,7 @@ const char WEB_PAGE[] = R"rawliteral(<!DOCTYPE html>
     if (!built) build(state);
 
     $('version').textContent = `${state.version} (build ${state.build})`;
-    $('current').textContent = state.patterns[state.pattern] +
+    $('current').textContent = (state.auto ? `Auto · ${state.playing}` : state.playing) +
       (state.number >= 0 ? `  = ${state.number}` : '');
 
     [...$('patterns').children].forEach((b, i) => b.classList.toggle('on', i === state.pattern));

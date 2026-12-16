@@ -12,8 +12,8 @@
 //  Bump FW_BUILD by 1 (and update FW_NAME) for every release.
 //  The GitHub Actions workflow reads these two lines - keep this format.
 // -----------------------------------------------------------------------------
-constexpr int         FW_BUILD = 9;
-constexpr const char* FW_NAME  = "v9";
+constexpr int         FW_BUILD = 10;
+constexpr const char* FW_NAME  = "v10";
 
 // -----------------------------------------------------------------------------
 //  Update server
@@ -70,6 +70,11 @@ constexpr unsigned long SCREEN_AMBIENT_AFTER_MS = 15000;  // ambient screensaver
 constexpr unsigned long MAIN_FRAME_MS           = 100;    // main screen redraw limit (10 fps)
 constexpr unsigned long AMBIENT_FRAME_MS        = 200;    // ambient redraw limit (5 fps)
 constexpr unsigned long AMBIENT_SHIFT_MS        = 20000;  // move ambient content (burn-in)
+
+// -----------------------------------------------------------------------------
+//  Auto mode
+// -----------------------------------------------------------------------------
+constexpr unsigned long AUTO_SWITCH_MS = 10000;   // time per pattern in Auto
 
 constexpr uint8_t CONTRAST_NORMAL  = 0xCF;
 constexpr uint8_t CONTRAST_DIM     = 0x30;
