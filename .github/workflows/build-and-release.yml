@@ -1,0 +1,93 @@
+# Builds the ESP32 firmware and publishes an OTA release.
+#
+# Runs when the firmware source changes on main (or manually from the Actions tab).
+# If FW_BUILD in the .ino is higher than the build in manifest.json, it:
+#   1. compiles the sketch (ESP32 Dev Module, Minimal SPIFFS partition scheme)
+#   2. saves it as led-controller/firmware-<build>.bin
+#   3. updates led-controller/manifest.json
+#   4. commits both back to main -> devices pick it up on their next check
+# If FW_BUILD was not bumped, it only compiles (a build check) and publishes nothing.
+
+name: Build and release firmware
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "firmware-source/**"
+      - ".github/workflows/build-and-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firmware-release
+  cancel-in-progress: false
+
+env:
+  SKETCH_DIR: firmware-source/led_controller_ota
+  SKETCH_NAME: led_controller_ota
+  FQBN: esp32:esp32:esp32:PartitionScheme=min_spiffs
+  REPO_RAW: https://raw.githubusercontent.com/${{ github.repository }}/main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version from source
+        id: ver
+        run: |
+          FILE="$SKETCH_DIR/$SKETCH_NAME.ino"
+          BUILD=$(grep -oP 'const int\s+FW_BUILD\s*=\s*\K[0-9]+' "$FILE")
+          NAME=$(grep -oP 'const char\*\s+FW_NAME\s*=\s*"\K[^"]+' "$FILE")
+          CURRENT=$(python3 -c "import json;print(json.load(open('led-controller/manifest.json'))['build'])")
+          echo "Source: $NAME (build $BUILD), manifest: build $CURRENT"
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          if [ "$BUILD" -gt "$CURRENT" ]; then echo "release=true" >> "$GITHUB_OUTPUT"; else echo "release=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Install Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core and libraries
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "WiFiManager" "ArduinoJson"
+
+      - name: Compile
+        run: |
+          arduino-cli compile --fqbn "$FQBN" --output-dir build "$SKETCH_DIR"
+          ls -la build
+
+      - name: Publish release
+        if: steps.ver.outputs.release == 'true'
+        run: |
+          BUILD=${{ steps.ver.outputs.build }}
+          NAME=${{ steps.ver.outputs.name }}
+          cp "build/$SKETCH_NAME.ino.bin" "led-controller/firmware-$BUILD.bin"
+          cat > led-controller/manifest.json <<JSON
+          {
+            "version": "$NAME",
+            "build": $BUILD,
+            "url": "$REPO_RAW/led-controller/firmware-$BUILD.bin"
+          }
+          JSON
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add led-controller/
+          git commit -m "Release $NAME (build $BUILD) [automated]"
+          git push
+
+      - name: Summary
+        run: |
+          if [ "${{ steps.ver.outputs.release }}" = "true" ]; then
+            echo "### Released ${{ steps.ver.outputs.name }} (build ${{ steps.ver.outputs.build }})" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Build OK. No release (FW_BUILD not bumped)" >> "$GITHUB_STEP_SUMMARY"
+          fi

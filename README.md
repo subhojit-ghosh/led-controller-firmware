@@ -9,11 +9,14 @@ Over-the-air (OTA) firmware updates for an ESP32 LED pattern controller
 - `led-controller/firmware-<build>.bin` - compiled firmware binaries
 - `firmware-source/led_controller_ota/` - Arduino source code
 
-## Releasing a new version
+## Releasing a new version (automatic)
 
-1. Edit the source, bump `FW_BUILD` (and `FW_NAME`) in the `.ino`
-2. Arduino IDE: Sketch -> Export Compiled Binary
-3. Upload the `.bin` as `led-controller/firmware-<build>.bin`
-4. Update `led-controller/manifest.json` with the new `version`, `build` and `url`
+1. Edit `firmware-source/led_controller_ota/led_controller_ota.ino`
+2. Bump `FW_BUILD` (and `FW_NAME`)
+3. Push to `main`
+
+GitHub Actions (`.github/workflows/build-and-release.yml`) compiles the firmware,
+saves `led-controller/firmware-<build>.bin` and updates `manifest.json`.
+If `FW_BUILD` is not bumped, the workflow only checks that the code compiles.
 
 Devices check at boot, every 6 hours, or when the button is held for 5 seconds.
