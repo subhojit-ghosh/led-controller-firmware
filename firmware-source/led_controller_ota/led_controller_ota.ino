@@ -99,6 +99,9 @@ int lastHoldPercent = -1;
 unsigned long lastUpdateCheck = 0;
 int lastProgressPercent = -1;
 
+// Forward declaration (drawMain is defined further down but used earlier)
+void drawMain(bool force = false);
+
 // =====================================================
 // Saved settings (survive reboots and updates)
 // =====================================================
@@ -250,7 +253,7 @@ void drawAmbient(bool force) {
   display.display();
 }
 
-void drawMain(bool force = false) {
+void drawMain(bool force) {
   if (!oledOk || holdScreenActive) return;
   if (ambient) { drawAmbient(force); return; }
   unsigned long now = millis();
