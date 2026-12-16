@@ -9,7 +9,7 @@
 # If FW_BUILD was not bumped, it only compiles (a build check) and publishes nothing.
 #
 # Speed: the toolchain (ESP32 core + libraries) and compiled objects are cached
-# between runs, so a typical run only downloads nothing and recompiles the sketch.
+# between runs, so a typical run downloads nothing and only recompiles the sketch.
 
 name: Build and release firmware
 
