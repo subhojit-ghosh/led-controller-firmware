@@ -1,7 +1,7 @@
 # Builds the ESP32 firmware and publishes an OTA release.
 #
 # Runs when the firmware source changes on main (or manually from the Actions tab).
-# If FW_BUILD in the .ino is higher than the build in manifest.json, it:
+# If FW_BUILD in config.h is higher than the build in manifest.json, it:
 #   1. compiles the sketch (ESP32 Dev Module, Minimal SPIFFS partition scheme)
 #   2. saves it as led-controller/firmware-<build>.bin
 #   3. updates led-controller/manifest.json
@@ -40,9 +40,9 @@ jobs:
       - name: Read version from source
         id: ver
         run: |
-          FILE="$SKETCH_DIR/$SKETCH_NAME.ino"
-          BUILD=$(grep -oP 'const int\s+FW_BUILD\s*=\s*\K[0-9]+' "$FILE")
-          NAME=$(grep -oP 'const char\*\s+FW_NAME\s*=\s*"\K[^"]+' "$FILE")
+          FILE="$SKETCH_DIR/config.h"
+          BUILD=$(grep -oP 'FW_BUILD\s*=\s*\K[0-9]+' "$FILE")
+          NAME=$(grep -oP 'FW_NAME\s*=\s*"\K[^"]+' "$FILE")
           CURRENT=$(python3 -c "import json;print(json.load(open('led-controller/manifest.json'))['build'])")
           echo "Source: $NAME (build $BUILD), manifest: build $CURRENT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"

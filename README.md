@@ -6,17 +6,37 @@ Over-the-air (OTA) firmware updates for an ESP32 LED pattern controller
 ## Layout
 
 - `led-controller/manifest.json` - the file devices check for updates
-- `led-controller/firmware-<build>.bin` - compiled firmware binaries
-- `firmware-source/led_controller_ota/` - Arduino source code
+- `led-controller/firmware-<build>.bin` - compiled firmware (built automatically)
+- `firmware-source/led_controller_ota/` - Arduino source code:
+
+| File | What it does |
+|---|---|
+| `config.h` | Every setting: version, pins, timings, screen levels, update URL |
+| `app.cpp` | What happens when: button actions per state, update flow |
+| `patterns.cpp` | The light patterns (add new ones in the `PATTERNS` table) |
+| `leds.cpp` | PWM output, brightness levels, gamma correction |
+| `button.cpp` | Debounced button turned into tap / double tap / long press events |
+| `ui.cpp` | Everything drawn on the OLED, plus dimming and the screensaver |
+| `ota.cpp` | Checking for and installing updates |
+| `wifi_setup.cpp` | WiFi connection and the phone setup hotspot |
+| `settings.cpp` | Values saved in flash: pattern, brightness, last build |
+| `led_controller_ota.ino` | Entry point: just calls `App::setup()` and `App::loop()` |
+
+## Button
+
+- Tap: next pattern
+- Double tap: brightness 100% / 50% / 20%
+- Hold 5 s: check for updates. A found update asks first: hold 2 s to install, tap for later.
 
 ## Releasing a new version (automatic)
 
-1. Edit `firmware-source/led_controller_ota/led_controller_ota.ino`
-2. Bump `FW_BUILD` (and `FW_NAME`)
+1. Edit the files in `firmware-source/led_controller_ota/`
+2. Bump `FW_BUILD` (and `FW_NAME`) in `config.h`
 3. Push to `main`
 
 GitHub Actions (`.github/workflows/build-and-release.yml`) compiles the firmware,
 saves `led-controller/firmware-<build>.bin` and updates `manifest.json`.
 If `FW_BUILD` is not bumped, the workflow only checks that the code compiles.
 
-Devices check at boot, every 6 hours, or when the button is held for 5 seconds.
+Devices check at boot and every 6 hours, and when the button is held for 5 seconds.
+A found update is only installed after the user confirms on the device.
