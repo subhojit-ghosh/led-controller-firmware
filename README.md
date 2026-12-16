@@ -16,4 +16,4 @@ Over-the-air (OTA) firmware updates for an ESP32 LED pattern controller
 3. Upload the `.bin` as `led-controller/firmware-<build>.bin`
 4. Update `led-controller/manifest.json` with the new `version`, `build` and `url`
 
-Devices check at boot, every 6 hours, or when the button is held for 2 seconds.
+Devices check at boot, every 6 hours, or when the button is held for 5 seconds.

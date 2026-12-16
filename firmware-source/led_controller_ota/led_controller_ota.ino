@@ -7,7 +7,7 @@
 //
 // Button:
 //   Tap                 -> next pattern
-//   Hold 2 s            -> check for firmware update (bar fills while holding)
+//   Hold 5 s            -> check for firmware update (bar fills while holding)
 //
 // Libraries (Library Manager):
 //   Adafruit SSD1306 + Adafruit GFX, WiFiManager (tzapu), ArduinoJson (Benoit Blanchon)
@@ -60,7 +60,7 @@ int currentBits = 0;
 const unsigned long DEBOUNCE_MS   = 50;
 const unsigned long TAP_MAX_MS    = 500;    // released before this = tap
 const unsigned long HOLD_SHOW_MS  = 400;    // start showing the hold bar after this
-const unsigned long LONG_PRESS_MS = 2000;   // hold this long = update check
+const unsigned long LONG_PRESS_MS = 5000;   // hold this long = update check
 int lastButton = HIGH;
 unsigned long lastButtonChange = 0;
 unsigned long pressStart = 0;
@@ -306,7 +306,7 @@ void checkForUpdate(bool manual) {
 }
 
 // =====================================================
-// Button: tap = next mode, hold 2 s = update check
+// Button: tap = next mode, hold 5 s = update check
 // =====================================================
 void checkButton() {
   unsigned long now = millis();
@@ -330,7 +330,7 @@ void checkButton() {
     }
   }
 
-  // while held: show hold bar, fire update at 2 s
+  // while held: show hold bar, fire update at 5 s
   if (lastButton == LOW && !longFired) {
     unsigned long held = now - pressStart;
     if (held >= LONG_PRESS_MS) {
