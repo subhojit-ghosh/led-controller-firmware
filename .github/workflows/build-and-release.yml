@@ -7,6 +7,9 @@
 #   3. updates led-controller/manifest.json
 #   4. commits both back to main -> devices pick it up on their next check
 # If FW_BUILD was not bumped, it only compiles (a build check) and publishes nothing.
+#
+# Speed: the toolchain (ESP32 core + libraries) and compiled objects are cached
+# between runs, so a typical run only downloads nothing and recompiles the sketch.
 
 name: Build and release firmware
 
@@ -60,7 +63,32 @@ jobs:
       - name: Install Arduino CLI
         uses: arduino/setup-arduino-cli@v2
 
+      # Cache key changes only when the pinned toolchain changes
+      - name: Toolchain cache key
+        id: key
+        run: echo "toolchain=$(echo "$ESP32_CORE;$LIBRARIES" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache toolchain (core + libraries)
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-toolchain-${{ runner.os }}-${{ steps.key.outputs.toolchain }}
+
+      # Compiled objects from earlier runs: unchanged core/library code isn't rebuilt
+      - name: Cache build objects
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/arduino
+            build-cache
+          key: arduino-build-${{ runner.os }}-${{ steps.key.outputs.toolchain }}-${{ github.run_id }}
+          restore-keys: arduino-build-${{ runner.os }}-${{ steps.key.outputs.toolchain }}-
+
       - name: Install ESP32 core and libraries
+        if: steps.toolchain.outputs.cache-hit != 'true'
         run: |
           arduino-cli config init
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
@@ -71,7 +99,7 @@ jobs:
 
       - name: Compile
         run: |
-          arduino-cli compile --fqbn "$FQBN" --output-dir build "$SKETCH_DIR"
+          arduino-cli compile --fqbn "$FQBN" --build-path build-cache --output-dir build "$SKETCH_DIR"
           ls -la build
 
       - name: Publish release
