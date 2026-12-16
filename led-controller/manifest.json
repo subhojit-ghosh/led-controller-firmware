@@ -1,5 +1,5 @@
 {
-  "version": "v3",
-  "build": 3,
-  "url": "https://raw.githubusercontent.com/subhojit-ghosh/led-controller-firmware/main/led-controller/firmware-3.bin"
+  "version": "v4",
+  "build": 4,
+  "url": "https://raw.githubusercontent.com/subhojit-ghosh/led-controller-firmware/main/led-controller/firmware-4.bin"
 }
