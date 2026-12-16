@@ -75,7 +75,7 @@ jobs:
           path: |
             ~/.arduino15
             ~/Arduino/libraries
-          key: arduino-toolchain-${{ runner.os }}-${{ steps.key.outputs.toolchain }}
+          key: arduino-toolchain-v2-${{ runner.os }}-${{ steps.key.outputs.toolchain }}
 
       # Compiled objects from earlier runs: unchanged core/library code isn't rebuilt
       - name: Cache build objects
@@ -96,6 +96,9 @@ jobs:
           arduino-cli core install "$ESP32_CORE"
           IFS=';' read -ra LIBS <<< "$LIBRARIES"
           arduino-cli lib install "${LIBS[@]}"
+          # Downloaded archives are already unpacked: don't cache them twice
+          rm -rf ~/.arduino15/staging
+          du -sh ~/.arduino15 ~/Arduino/libraries
 
       - name: Compile
         run: |
