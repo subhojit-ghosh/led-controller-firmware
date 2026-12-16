@@ -3,6 +3,7 @@
 // v3: smooth PWM lighting (Wave, Breathe, Candle), brightness levels,
 //     brightness preview on screen, remembers mode + brightness.
 // v4: ambient screensaver (dim, minimal, slowly shifting) instead of switching off.
+// v5: gentle dimming (visible), manifest read via GitHub API (no 5-minute cache delay).
 //
 // Hardware:
 //   LEDs:   GPIO 4, 16, 17, 18, 19 (each with 220 ohm resistor to GND)
@@ -33,11 +34,13 @@
 
 // ================== FIRMWARE VERSION ==================
 // Bump FW_BUILD by 1 (and FW_NAME) for every release you publish.
-const int   FW_BUILD = 4;
-const char* FW_NAME  = "v4";
+const int   FW_BUILD = 5;
+const char* FW_NAME  = "v5";
 
+// Read through the GitHub API (cached ~60 s) instead of raw.githubusercontent.com (cached ~5 min).
+// Unauthenticated API limit is 60 requests/hour per IP, plenty for update checks.
 const char* MANIFEST_URL =
-  "https://raw.githubusercontent.com/subhojit-ghosh/led-controller-firmware/main/led-controller/manifest.json";
+  "https://api.github.com/repos/subhojit-ghosh/led-controller-firmware/contents/led-controller/manifest.json?ref=main";
 
 const unsigned long UPDATE_CHECK_EVERY = 6UL * 60 * 60 * 1000;   // every 6 hours
 const char* SETUP_HOTSPOT = "LED-Setup";
@@ -76,6 +79,11 @@ const unsigned long SCREEN_FRAME_MS = 100;   // redraw main screen at most 10x p
 const unsigned long AMBIENT_FRAME_MS = 200;  // ambient screen redraws 5x per second
 const unsigned long AMBIENT_SHIFT_MS = 20000; // move ambient content every 20 s (burn-in protection)
 bool ambient = false;
+
+// OLED contrast levels (0-255). The library's dim() goes to 0, which looks almost off.
+const uint8_t CONTRAST_NORMAL  = 0xCF;
+const uint8_t CONTRAST_DIM     = 0x30;   // after 8 s: softer but clearly visible
+const uint8_t CONTRAST_AMBIENT = 0x18;   // ambient screensaver: low but readable
 bool screenDimmed = false;
 unsigned long lastActivity = 0;
 unsigned long lastScreenDraw = 0;
@@ -136,9 +144,15 @@ void clearLevels() {
 // =====================================================
 // Screen power: dim, off, wake
 // =====================================================
+void setContrast(uint8_t value) {
+  if (!oledOk) return;
+  display.ssd1306_command(SSD1306_SETCONTRAST);
+  display.ssd1306_command(value);
+}
+
 void screenOn() {
   if (!oledOk) return;
-  if (screenDimmed) display.dim(false);
+  if (screenDimmed || ambient) setContrast(CONTRAST_NORMAL);
   ambient = false;
   screenDimmed = false;
 }
@@ -152,12 +166,12 @@ void updateScreenPower() {
   if (!oledOk || ambient) return;
   unsigned long idle = millis() - lastActivity;
   if (idle >= AMBIENT_MS) {
-    if (!screenDimmed) display.dim(true);
+    setContrast(CONTRAST_AMBIENT);
     screenDimmed = true;
     ambient = true;                    // switch to the minimal ambient screen
     drawMain(true);
   } else if (idle >= SCREEN_DIM_MS && !screenDimmed) {
-    display.dim(true);
+    setContrast(CONTRAST_DIM);
     screenDimmed = true;
   }
 }
@@ -422,6 +436,8 @@ void checkForUpdate(bool manual) {
   client.setInsecure();            // learning shortcut; real products verify the certificate
   HTTPClient http;
   http.begin(client, MANIFEST_URL);
+  http.addHeader("Accept", "application/vnd.github.raw+json");   // file content only
+  http.setUserAgent("led-controller-firmware");                  // GitHub API requires one
   int code = http.GET();
   if (code != 200) {
     http.end();
@@ -601,7 +617,7 @@ void setup() {
   if (brightIndex < 0 || brightIndex >= NUM_BRIGHT) brightIndex = 0;
 
   if (previousBuild > 0 && previousBuild < FW_BUILD) {
-    screenMessage("LED CONTROLLER", "Updated!", line, "Ambient screensaver");
+    screenMessage("LED CONTROLLER", "Updated!", line, "Faster update checks");
     delay(2500);
   } else {
     screenMessage("LED CONTROLLER", "Hello!", line, "Starting...");
