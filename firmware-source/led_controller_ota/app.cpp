@@ -63,7 +63,7 @@ void showBootScreen(int lastBuild) {
   char line[32];
   snprintf(line, sizeof(line), "Firmware %s (b%d)", FW_NAME, FW_BUILD);
   bool justUpdated = lastBuild > 0 && lastBuild < FW_BUILD;
-  if (justUpdated) Ui::showMessage("LED CONTROLLER", "Updated!", line, "Asks before updating");
+  if (justUpdated) Ui::showMessage("LED CONTROLLER", "Updated!", line, "Update installed");
   else             Ui::showMessage("LED CONTROLLER", "Hello!", line, "Starting...");
   delay(justUpdated ? 2500 : 1500);
 }
@@ -80,7 +80,10 @@ void openUpdatePrompt() {
 }
 
 void closeUpdatePrompt() {
-  state = State::Normal;
+  state           = State::Normal;
+  holdActionDone  = Button::isHeld();   // a press still held from the prompt does nothing
+  pressOnlyWoke   = false;
+  holdScreenShown = false;
   redrawMain();
 }
 
@@ -95,7 +98,8 @@ void checkForUpdate(bool userAsked) {
   Serial.printf("[UPDATE] Check result %d (%s)\n", (int)result, detail.c_str());
 
   if (result == Ota::CheckResult::UpdateAvailable) {
-    openUpdatePrompt();
+    if (Ui::available()) openUpdatePrompt();   // without a screen nobody could confirm
+    else                 redrawMain();
     return;
   }
 
@@ -125,7 +129,7 @@ void installUpdate() {
   delay(1000);
 
   String error = Ota::install([](int percent, int doneKB, int totalKB) {
-    Leds::setBits((1 << (percent * LED_COUNT / 100 + 1)) - 1);   // LEDs = progress bar
+    Leds::setBits((1 << ((percent * LED_COUNT + 99) / 100)) - 1);  // LEDs = progress bar
     Leds::show();
     Ui::showProgress(percent, doneKB, totalKB);
   });
@@ -144,7 +148,7 @@ void installUpdate() {
 void handleButtonNormal(ButtonEvent event) {
   switch (event) {
     case ButtonEvent::Press:
-      pressOnlyWoke  = Ui::isAmbient();   // first press on the screensaver just wakes
+      if (Ui::isAmbient()) pressOnlyWoke = true;   // first press on the screensaver just wakes
       holdActionDone = false;
       lastBarBucket  = -1;
       Ui::noteActivity();
@@ -247,24 +251,29 @@ void setup() {
   Button::begin();
   Ui::begin();
 
+  // Holding the button while powering on = set up WiFi again (e.g. new home)
+  bool wifiSetupRequested = Button::isPressedNow();
+
   Settings::Saved saved = Settings::load();
   Leds::setBrightnessIndex(saved.brightness);
+  Patterns::select(saved.pattern);   // lights on before the (slow) WiFi step
   showBootScreen(saved.lastBuild);
   Settings::saveBuild(FW_BUILD);
 
-  WifiSetup::connect();
+  WifiSetup::connect(wifiSetupRequested);
 
-  Patterns::select(saved.pattern);
   checkForUpdate(false);   // quiet; opens the prompt if a new version exists
 }
 
 void loop() {
-  unsigned long now = millis();
-
   // 1. Button
   ButtonEvent event = Button::poll();
   if (state == State::Normal) handleButtonNormal(event);
   else                        handleButtonPrompt(event);
+
+  // Read the clock after the handlers: they can block (update check) and set
+  // timestamps, and "now" must never be older than those timestamps.
+  unsigned long now = millis();
 
   // 2. Patterns (keep running in every state)
   bool frameDrawn = Patterns::update(now);
@@ -282,7 +291,10 @@ void loop() {
   bool keepAwake = (state == State::UpdatePrompt) || Button::isHeld();
   if (Ui::updatePower(keepAwake)) redrawMain();   // just switched to ambient
 
-  // 5. Periodic background update check
+  // 5. Offline? Quietly try to reconnect now and then
+  WifiSetup::maintain(now);
+
+  // 6. Periodic background update check
   if (state == State::Normal && !Button::isHeld() &&
       now - lastUpdateCheck >= UPDATE_CHECK_INTERVAL_MS) {
     checkForUpdate(false);

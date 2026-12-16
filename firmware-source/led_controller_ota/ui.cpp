@@ -70,8 +70,9 @@ void beginScreen(const char* title) {
   display.setTextSize(1);
   display.setCursor(0, 1);
   display.print(title);
-  drawWifiIcon(100, 0);
-  display.setCursor(114, 1);
+  int versionX = 128 - 6 * strlen(FW_NAME);   // right-aligned, 6 px per character
+  drawWifiIcon(versionX - 14, 0);
+  display.setCursor(versionX, 1);
   display.print(FW_NAME);
   display.drawFastHLine(0, 10, 128, SSD1306_WHITE);
 }
@@ -156,7 +157,12 @@ void drawAmbientScreen(const MainView& view) {
 namespace Ui {
 
 bool begin() {
-  displayOk = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS);
+  // display.begin() succeeds even with no screen attached, so ask the bus first
+  Wire.begin();
+  Wire.beginTransmission(OLED_ADDRESS);
+  bool present = (Wire.endTransmission() == 0);
+
+  displayOk = present && display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDRESS);
   Serial.printf("[UI] Display %s\n", displayOk ? "found" : "NOT found (running without screen)");
   lastActivityAt = millis();
   return displayOk;
@@ -169,6 +175,10 @@ void noteActivity() {
   if (displayOk && (dimmed || ambient)) setContrast(CONTRAST_NORMAL);
   dimmed  = false;
   ambient = false;
+}
+
+bool available() {
+  return displayOk;
 }
 
 bool isAmbient() {

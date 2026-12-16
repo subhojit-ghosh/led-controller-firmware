@@ -5,34 +5,62 @@
 #include <WiFi.h>
 #include <WiFiManager.h>
 
+namespace {
+
+unsigned long lastRetryAt = 0;
+
+void showSetupInstructions(WiFiManager*) {
+  Ui::showMessage("WIFI SETUP", "Setup", "1. Join: LED-Setup", "2. Open 192.168.4.1");
+}
+
+bool finish(bool connected) {
+  if (!connected) {
+    Ui::showMessage("WIFI", "Offline", "Lights still work.", "Will retry WiFi");
+    delay(2000);
+    return false;
+  }
+  WiFi.mode(WIFI_STA);   // turn the setup hotspot off
+  Ui::showMessage("WIFI", "Connected", WiFi.SSID().c_str(),
+                  WiFi.localIP().toString().c_str());
+  delay(2000);
+  return true;
+}
+
+}  // namespace
+
 namespace WifiSetup {
 
-bool connect() {
+bool connect(bool forceSetup) {
   WiFiManager manager;
   manager.setConnectTimeout(WIFI_CONNECT_TIMEOUT_S);
   manager.setConfigPortalTimeout(WIFI_PORTAL_TIMEOUT_S);
-  manager.setAPCallback([](WiFiManager*) {
-    Ui::showMessage("WIFI SETUP", "Setup", "1. Join: LED-Setup", "2. Open 192.168.4.1");
-  });
+  manager.setAPCallback(showSetupInstructions);
+
+  // Button held at power-on: always open the setup hotspot
+  if (forceSetup) {
+    Ui::showMessage("WIFI", "Setup", "Button held:", "opening setup...");
+    return finish(manager.startConfigPortal(SETUP_HOTSPOT_NAME));
+  }
 
   String savedNetwork = manager.getWiFiSSID(true);
   if (savedNetwork.length() > 0) {
+    // Known network: don't open the hotspot if it's just slow; retry later instead
+    manager.setEnableConfigPortal(false);
     Ui::showMessage("WIFI", "Connecting", savedNetwork.c_str(), "please wait...");
   } else {
     Ui::showMessage("WIFI", "No WiFi", "Starting setup", "hotspot...");
   }
 
-  if (!manager.autoConnect(SETUP_HOTSPOT_NAME)) {
-    Ui::showMessage("WIFI", "Offline", "Lights still work.", "Restart to set up");
-    delay(2500);
-    return false;
-  }
+  return finish(manager.autoConnect(SETUP_HOTSPOT_NAME));
+}
 
-  WiFi.mode(WIFI_STA);   // setup done: turn the hotspot off
-  Ui::showMessage("WIFI", "Connected", WiFi.SSID().c_str(),
-                  WiFi.localIP().toString().c_str());
-  delay(2000);
-  return true;
+void maintain(unsigned long now) {
+  if (WiFi.status() == WL_CONNECTED) return;
+  if (now - lastRetryAt < WIFI_RETRY_INTERVAL_MS) return;
+  lastRetryAt = now;
+  Serial.println("[WIFI] Offline, retrying saved network");
+  if (WiFi.getMode() != WIFI_STA) WiFi.mode(WIFI_STA);
+  WiFi.begin();   // uses the saved network; non-blocking
 }
 
 }  // namespace WifiSetup

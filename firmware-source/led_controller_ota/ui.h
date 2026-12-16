@@ -25,6 +25,7 @@ struct MainView {
 namespace Ui {
 
 bool begin();
+bool available();                      // false if no display is connected
 
 // ---- Screen power: dim, then ambient screensaver, when idle ----
 void noteActivity();                   // user did something: full brightness

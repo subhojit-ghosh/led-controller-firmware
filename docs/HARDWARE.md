@@ -128,6 +128,9 @@ After this, all updates arrive over WiFi.
 4. Open `firmware-source/led_controller_ota/` and **Upload**
 5. On first boot, join the **LED-Setup** WiFi hotspot from a phone and enter your
    home WiFi (2.4 GHz only)
+6. To change WiFi later (e.g. new home), **hold the button while powering on**: the
+   LED-Setup hotspot opens again. If the saved WiFi is just unreachable, the device
+   runs offline and retries every minute.
 
 ---
 

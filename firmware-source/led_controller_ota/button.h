@@ -18,6 +18,7 @@ namespace Button {
 void          begin();
 ButtonEvent   poll();
 bool          isHeld();
+bool          isPressedNow();   // raw reading, no debounce (for checks at boot)
 unsigned long heldMs();   // length of the current press, 0 if not pressed
 
 }  // namespace Button

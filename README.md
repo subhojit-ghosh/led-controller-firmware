@@ -35,7 +35,9 @@ Pin numbers are defined in `firmware-source/led_controller_ota/config.h`. Keep t
 
 - Tap: next pattern
 - Double tap: brightness 100% / 50% / 20%
-- Hold 5 s: check for updates. A found update asks first: hold 2 s to install, tap for later.
+- Hold 5 s: check for updates. A found update asks first: hold 2 s to install, tap for later (no answer in 60 s = later).
+- Any press while the screensaver shows only wakes the screen.
+- Hold the button while powering on: set up WiFi again (opens the LED-Setup hotspot).
 
 ## Releasing a new version (automatic)
 
@@ -46,6 +48,9 @@ Pin numbers are defined in `firmware-source/led_controller_ota/config.h`. Keep t
 GitHub Actions (`.github/workflows/build-and-release.yml`) compiles the firmware,
 saves `led-controller/firmware-<build>.bin` and updates `manifest.json`.
 If `FW_BUILD` is not bumped, the workflow only checks that the code compiles.
+
+Each release adds a bot commit to `main`, so run `git pull` before your next push.
+The ESP32 core and library versions are pinned in the workflow; change them deliberately.
 
 Devices check at boot and every 6 hours, and when the button is held for 5 seconds.
 A found update is only installed after the user confirms on the device.

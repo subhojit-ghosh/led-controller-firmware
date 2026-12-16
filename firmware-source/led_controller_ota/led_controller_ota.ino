@@ -19,7 +19,9 @@
 //    Tap          next pattern
 //    Double tap   brightness 100% -> 50% -> 20%
 //    Hold 5 s     check for updates; a found update asks first:
-//                   hold 2 s = install, tap = later
+//                   hold 2 s = install, tap = later (no answer in 60 s = later)
+//    Any press while the screensaver shows only wakes the screen
+//    Hold the button while powering on: set up WiFi again (LED-Setup hotspot)
 //
 //  Libraries: Adafruit SSD1306 + Adafruit GFX, WiFiManager (tzapu), ArduinoJson
 //  Partition scheme: Minimal SPIFFS (1.9MB APP with OTA/190KB SPIFFS)

@@ -38,6 +38,8 @@ CheckResult check(String& detail) {
   client.setInsecure();
 
   HTTPClient http;
+  http.setConnectTimeout(HTTP_TIMEOUT_MS);
+  http.setTimeout(HTTP_TIMEOUT_MS);
   http.begin(client, MANIFEST_URL);
   http.addHeader("Accept", "application/vnd.github.raw+json");  // file content only
   http.setUserAgent("led-controller-firmware");                 // required by GitHub API
@@ -62,9 +64,14 @@ CheckResult check(String& detail) {
   latest.name  = doc["version"] | "?";
   latest.url   = doc["url"] | "";
 
-  if (latest.build <= FW_BUILD || latest.url.isEmpty()) {
+  if (latest.build <= FW_BUILD) {
+    pendingAvailable = false;   // e.g. a release was rolled back
     detail = "server has build " + String(latest.build);
     return CheckResult::UpToDate;
+  }
+  if (latest.url.isEmpty()) {
+    detail = "manifest has no url";
+    return CheckResult::BadManifest;
   }
 
   pendingRelease   = latest;

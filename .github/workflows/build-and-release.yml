@@ -26,6 +26,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Pinned toolchain: firmware only changes when the code changes.
+  # To upgrade, change these, push, and test the release on a device.
+  ESP32_CORE: "esp32:esp32@4.0.0"
+  LIBRARIES: "Adafruit SSD1306@2.5.18;Adafruit GFX Library@2.0.1;WiFiManager@2.0.17;ArduinoJson@7.4.3"
   SKETCH_DIR: firmware-source/led_controller_ota
   SKETCH_NAME: led_controller_ota
   FQBN: esp32:esp32:esp32:PartitionScheme=min_spiffs
@@ -36,6 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history so the release commit can be rebased if main moved
 
       - name: Read version from source
         id: ver
@@ -43,6 +49,8 @@ jobs:
           FILE="$SKETCH_DIR/config.h"
           BUILD=$(grep -oP 'FW_BUILD\s*=\s*\K[0-9]+' "$FILE")
           NAME=$(grep -oP 'FW_NAME\s*=\s*"\K[^"]+' "$FILE")
+          if [[ ! "$BUILD" =~ ^[0-9]+$ ]]; then echo "::error::FW_BUILD not found in $FILE"; exit 1; fi
+          if [[ -z "$NAME" ]]; then echo "::error::FW_NAME not found in $FILE"; exit 1; fi
           CURRENT=$(python3 -c "import json;print(json.load(open('led-controller/manifest.json'))['build'])")
           echo "Source: $NAME (build $BUILD), manifest: build $CURRENT"
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
@@ -57,8 +65,9 @@ jobs:
           arduino-cli config init
           arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core update-index
-          arduino-cli core install esp32:esp32
-          arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "WiFiManager" "ArduinoJson"
+          arduino-cli core install "$ESP32_CORE"
+          IFS=';' read -ra LIBS <<< "$LIBRARIES"
+          arduino-cli lib install "${LIBS[@]}"
 
       - name: Compile
         run: |
@@ -66,10 +75,21 @@ jobs:
           ls -la build
 
       - name: Publish release
-        if: steps.ver.outputs.release == 'true'
+        if: steps.ver.outputs.release == 'true' && github.ref == 'refs/heads/main'
         run: |
           BUILD=${{ steps.ver.outputs.build }}
           NAME=${{ steps.ver.outputs.name }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # main may have moved during the build: catch up, then re-check the version
+          git pull --rebase origin main
+          CURRENT=$(python3 -c "import json;print(json.load(open('led-controller/manifest.json'))['build'])")
+          if [ "$BUILD" -le "$CURRENT" ]; then
+            echo "Build $BUILD is not newer than published build $CURRENT - skipping"
+            exit 0
+          fi
+
           cp "build/$SKETCH_NAME.ino.bin" "led-controller/firmware-$BUILD.bin"
           cat > led-controller/manifest.json <<JSON
           {
@@ -78,11 +98,9 @@ jobs:
             "url": "$REPO_RAW/led-controller/firmware-$BUILD.bin"
           }
           JSON
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add led-controller/
           git commit -m "Release $NAME (build $BUILD) [automated]"
-          git push
+          git push || { git pull --rebase origin main && git push; }
 
       - name: Summary
         run: |

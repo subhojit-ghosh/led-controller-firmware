@@ -66,6 +66,10 @@ bool isHeld() {
   return pressed;
 }
 
+bool isPressedNow() {
+  return digitalRead(BUTTON_PIN) == LOW;
+}
+
 unsigned long heldMs() {
   return pressed ? millis() - pressStartedAt : 0;
 }

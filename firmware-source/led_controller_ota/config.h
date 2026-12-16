@@ -12,8 +12,8 @@
 //  Bump FW_BUILD by 1 (and update FW_NAME) for every release.
 //  The GitHub Actions workflow reads these two lines - keep this format.
 // -----------------------------------------------------------------------------
-constexpr int         FW_BUILD = 6;
-constexpr const char* FW_NAME  = "v6";
+constexpr int         FW_BUILD = 7;
+constexpr const char* FW_NAME  = "v7";
 
 // -----------------------------------------------------------------------------
 //  Update server
@@ -32,6 +32,8 @@ constexpr unsigned long UPDATE_CHECK_INTERVAL_MS = 6UL * 60 * 60 * 1000;  // 6 h
 constexpr const char* SETUP_HOTSPOT_NAME     = "LED-Setup";
 constexpr int         WIFI_CONNECT_TIMEOUT_S = 20;   // try saved WiFi this long
 constexpr int         WIFI_PORTAL_TIMEOUT_S  = 180;  // setup hotspot stays open this long
+constexpr unsigned long WIFI_RETRY_INTERVAL_MS = 60000;  // offline: retry WiFi this often
+constexpr unsigned long HTTP_TIMEOUT_MS        = 5000;   // update check network timeout
 
 // -----------------------------------------------------------------------------
 //  Pins
@@ -50,7 +52,7 @@ constexpr unsigned long TAP_MAX_MS            = 500;    // shorter press = tap
 constexpr unsigned long DOUBLE_TAP_WINDOW_MS  = 300;    // second tap within this = double tap
 constexpr unsigned long CHECK_BAR_DELAY_MS    = 600;    // "keep holding" bar appears after this
 constexpr unsigned long CHECK_HOLD_MS         = 5000;   // hold = check for updates
-constexpr unsigned long INSTALL_BAR_DELAY_MS  = 300;    // install bar appears after this
+constexpr unsigned long INSTALL_BAR_DELAY_MS  = TAP_MAX_MS;  // install bar appears after this
 constexpr unsigned long INSTALL_HOLD_MS       = 2000;   // hold on the prompt = install
 constexpr unsigned long PROMPT_TIMEOUT_MS     = 60000;  // prompt closes by itself (= later)
 
